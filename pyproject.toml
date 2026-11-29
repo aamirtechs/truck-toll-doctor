@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truck-toll-doctor"
+version = "1.0.0"
+description = "Audit a toll transactions CSV export for duplicate charges, tolls with no load, tolls above a per-state cap, tolls with no receipt, tolls on out-of-service days, and tolls in states the fleet never operated in"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+truck-toll-doctor = "truck_toll_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["truck_toll_doctor"]

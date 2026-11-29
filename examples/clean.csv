@@ -1,0 +1,5 @@
+transaction_id,transponder_id,truck,date,facility,state,amount,load_id,receipt_reference
+C-201,TAG-2001,TRK-21,2026-11-20 08:00,Dallas North Tollway,TX,12.50,LD-6001,RCP-9101
+C-202,TAG-2002,TRK-22,2026-11-21 09:00,Florida Turnpike,FL,15.00,LD-6002,RCP-9102
+C-203,TAG-2003,TRK-23,2026-11-23 10:00,Ohio Turnpike,OH,14.00,LD-6003,RCP-9103
+C-204,TAG-2004,TRK-24,2026-11-24 11:00,Kansas Turnpike,KS,11.00,LD-6004,RCP-9104
