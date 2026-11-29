@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truck Toll Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+textarea.ref{min-height:64px}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Truck Toll Doctor</h1><p>Audit a toll transactions CSV export for duplicate charges, tolls with no load, tolls above a per-state cap, tolls with no receipt, out-of-service tolls, and tolls in states the fleet never operated in.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste the CSV</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a toll transactions CSV export here, or load the sample."></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-dup">Duplicate window, minutes <span class="hint">(--dup-minutes)</span></label><input type="number" id="opt-dup" step="1" value="30"></div>
+<div><label for="opt-asof">As of date <span class="hint">(--as-of)</span></label><input type="text" id="opt-asof" value="2026-11-28"></div>
+</div>
+<label for="ref-loads">Loads CSV <span class="hint">(--loads-file, optional: load_id, truck, date)</span></label>
+<textarea class="ref" id="ref-loads" spellcheck="false" placeholder="Optional. Leave empty to check only for tolls with no load id at all."></textarea>
+<label for="ref-oos">Out-of-service CSV <span class="hint">(--out-of-service-file, optional: truck, date)</span></label>
+<textarea class="ref" id="ref-oos" spellcheck="false" placeholder="Optional. Leave empty to skip the out-of-service check."></textarea>
+<label for="ref-states">Operating states CSV <span class="hint">(--states-file, optional: state)</span></label>
+<textarea class="ref" id="ref-states" spellcheck="false" placeholder="Optional. Leave empty to skip the unknown-state check."></textarea>
+<label for="ref-caps">Caps CSV <span class="hint">(--cap-file, optional: state, cap)</span></label>
+<textarea class="ref" id="ref-caps" spellcheck="false" placeholder="Optional. Leave empty to use the built-in per-state caps."></textarea>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="sample-clean" type="button">Load clean sample</button><button class="alt" id="sample-warnings" type="button">Load warnings-only sample</button><button class="alt" id="download" type="button">Download report</button></div>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/truck-toll-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Pure logic port of truck_toll_doctor.py. No DOM access in this block.
+function pyRepr(v) {
+  if (v === null || v === undefined) return "None";
+  if (typeof v === "string") {
+    var hasSingle = v.indexOf("'") >= 0, hasDouble = v.indexOf('"') >= 0;
+    var quote = (hasSingle && !hasDouble) ? '"' : "'";
+    var out = "";
+    for (var i = 0; i < v.length; i++) {
+      var ch = v[i], code = v.charCodeAt(i);
+      if (ch === "\\") out += "\\\\";
+      else if (ch === quote) out += "\\" + quote;
+      else if (ch === "\n") out += "\\n";
+      else if (ch === "\r") out += "\\r";
+      else if (ch === "\t") out += "\\t";
+      else if (code < 32 || code === 127) out += "\\x" + ("0" + code.toString(16)).slice(-2);
+      else out += ch;
+    }
+    return quote + out + quote;
+  }
+  return String(v);
+}
+function parseCsvRows(text) {
+  text = String(text == null ? "" : text).replace(/^\uFEFF/, "");
+  var rows = [], row = [], field = "", inQuotes = false, atFieldStart = true, i, ch;
+  for (i = 0; i < text.length; i++) {
+    ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"' && atFieldStart) { inQuotes = true; atFieldStart = false; }
+    else if (ch === ",") { row.push(field); field = ""; atFieldStart = true; }
+    else if (ch === "\r") { if (text[i + 1] !== "\n") { row.push(field); field = ""; rows.push(row); row = []; atFieldStart = true; } }
+    else if (ch === "\n") { row.push(field); field = ""; rows.push(row); row = []; atFieldStart = true; }
+    else { field += ch; atFieldStart = false; }
+  }
+  if (field !== "" || row.length || inQuotes) { row.push(field); rows.push(row); }
+  return rows;
+}
+function daysInMonth(y, mo) {
+  return [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+}
+function makeTs(y, mo, d, hh, mi, ss, micro, offsetMin) {
+  if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
+  if (hh > 23 || mi > 59 || ss > 59) return null;
+  if (offsetMin === null || offsetMin === undefined) offsetMin = 0;
+  if (offsetMin < -1439 || offsetMin > 1439) return null;
+  var wallMs = Date.UTC(y, mo - 1, d, hh, mi, ss) + micro / 1000;
+  return { ms: wallMs - offsetMin * 60000, wallMs: wallMs };
+}
+function parseTimestamp(text) {
+  if (text === null || text === undefined) return null;
+  text = String(text).trim();
+  if (!text) return null;
+  var candidate = text;
+  var m;
+  var isoText = candidate;
+  if (/[Zz]$/.test(isoText)) isoText = isoText.slice(0, -1) + "+00:00";
+  m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?([+-]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?)?$/.exec(isoText);
+  if (m && (m[4] !== undefined || m[8] === undefined)) {
+    var micro = 0;
+    if (m[7]) micro = parseInt((m[7] + "000000").slice(0, 6), 10);
+    var off = 0;
+    if (m[8]) {
+      var om = /^([+-])(\d{2}):(\d{2})/.exec(m[8]);
+      off = (parseInt(om[2], 10) * 60 + parseInt(om[3], 10)) * (om[1] === "-" ? -1 : 1);
+    }
+    var ts = makeTs(+m[1], +m[2], +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0, m[6] ? +m[6] : 0, micro, off);
+    if (ts) return ts;
+  }
+  var fmts = [
+    [/^(\d{4})-(\d{1,2})-(\d{1,2})T(\d{1,2}):(\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2})$/, "ymd"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{1,2})$/, "dmy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{1,2})$/, "mdy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, "dmy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, "mdy"]
+  ];
+  for (var i = 0; i < fmts.length; i++) {
+    m = fmts[i][0].exec(candidate);
+    if (!m) continue;
+    var y, mo, d;
+    if (fmts[i][1] === "ymd") { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if (fmts[i][1] === "dmy") { d = +m[1]; mo = +m[2]; y = +m[3]; }
+    else { mo = +m[1]; d = +m[2]; y = +m[3]; }
+    var hh = m[4] !== undefined ? +m[4] : 0;
+    var mi = m[5] !== undefined ? +m[5] : 0;
+    var ss = m[6] !== undefined ? +m[6] : 0;
+    var t2 = makeTs(y, mo, d, hh, mi, ss, 0, 0);
+    if (t2) return t2;
+  }
+  return null;
+}
+function fmtDate(ts) {
+  var dt = new Date(ts.wallMs);
+  function p(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s; }
+  return p(dt.getUTCFullYear(), 4) + "-" + p(dt.getUTCMonth() + 1, 2) + "-" + p(dt.getUTCDate(), 2);
+}
+function fmtMinutes(x) {
+  var f = Math.floor(x), diff = x - f, r;
+  if (diff > 0.5) r = f + 1;
+  else if (diff < 0.5) r = f;
+  else r = (f % 2 === 0) ? f : f + 1;
+  return String(r);
+}
+// Decimals are {c: BigInt coefficient, e: exponent} with value c * 10^e,
+// mirroring Python Decimal behaviour for the operations used here.
+function Dec(v) {
+  if (v && typeof v === "object" && typeof v.c === "bigint") return v;
+  var s = String(v).trim();
+  s = s.replace(/(\d)_(?=\d)/g, "$1");
+  var m = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/.exec(s);
+  if (!m) throw new Error("not a number: " + s);
+  var intPart = m[2] || "";
+  var fracPart = (m[3] !== undefined ? m[3] : (m[4] || ""));
+  var exp = (m[5] ? parseInt(m[5], 10) : 0) - fracPart.length;
+  var digits = (intPart + fracPart).replace(/^0+/, "");
+  if (digits === "") return { c: 0n, e: exp };
+  var c = BigInt(digits);
+  if (m[1] === "-") c = -c;
+  return { c: c, e: exp };
+}
+function decStr(d) {
+  if (d.c === 0n) {
+    if (d.e >= 0) return "0" + "0".repeat(d.e);
+    var z = "0.";
+    for (var i = 0; i < -d.e - 1; i++) z += "0";
+    return z + "0";
+  }
+  var neg = d.c < 0n;
+  var digits = (neg ? -d.c : d.c).toString();
+  var out;
+  if (d.e >= 0) out = digits + "0".repeat(d.e);
+  else {
+    var pos = digits.length + d.e;
+    if (pos > 0) out = digits.slice(0, pos) + "." + digits.slice(pos);
+    else out = "0." + "0".repeat(-pos) + digits;
+  }
+  return (neg ? "-" : "") + out;
+}
+function decAdd(a, b) {
+  var e = Math.min(a.e, b.e);
+  var ca = a.c * (10n ** BigInt(a.e - e));
+  var cb = b.c * (10n ** BigInt(b.e - e));
+  return { c: ca + cb, e: e };
+}
+function decSub(a, b) { return decAdd(a, { c: -b.c, e: b.e }); }
+function decCmp(a, b) {
+  var d = decSub(a, b);
+  return d.c < 0n ? -1 : (d.c > 0n ? 1 : 0);
+}
+function decQuantize2(a, halfUp) {
+  if (a.e === -2) return { c: a.c, e: -2 };
+  if (a.e > -2) return { c: a.c * (10n ** BigInt(a.e + 2)), e: -2 };
+  var div = 10n ** BigInt(-2 - a.e);
+  var neg = a.c < 0n;
+  var abs = neg ? -a.c : a.c;
+  var q = abs / div;
+  var r = abs % div;
+  if (halfUp) { if (r * 2n >= div) q += 1n; }
+  else if (r * 2n > div || (r * 2n === div && (q & 1n) === 1n)) q += 1n;
+  return { c: neg ? -q : q, e: -2 };
+}
+function moneyStr(amount) {
+  var s = decStr(decQuantize2(amount, false));
+  var neg = s.charAt(0) === "-";
+  if (neg) s = s.slice(1);
+  var parts = s.split(".");
+  var intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return "$" + (neg ? "-" : "") + intPart + "." + parts[1];
+}
+function parseMoney(text) {
+  if (text === null || text === undefined) return [null, true];
+  var t = String(text).trim().split("$").join("").split(",").join("");
+  if (!t) return [null, true];
+  var amount;
+  try { amount = Dec(t); } catch (e) { return [null, false]; }
+  if (decCmp(amount, Dec(0)) < 0) return [null, false];
+  return [amount, true];
+}
+function F(transaction, rule, severity, message) { return { transaction: transaction, rule: rule, severity: severity, message: message }; }
+function findingStr(f) { return f.severity.toUpperCase() + " [" + f.rule + "] " + f.transaction + ": " + f.message; }
+function findColumn(headerSet, names) {
+  for (var i = 0; i < names.length; i++) if (headerSet[names[i]] !== undefined) return names[i];
+  return null;
+}
+function padRight(s, w) { s = String(s); while (s.length < w) s += " "; return s; }
+function padLeft(s, w) { s = String(s); while (s.length < w) s = " " + s; return s; }
+function parseIntArg(text) {
+  var t = String(text).trim();
+  var m = /^([+-]?)(\d+(?:_\d+)*)$/.exec(t);
+  if (!m) return null;
+  var v = parseInt(m[2].split("_").join(""), 10);
+  if (m[1] === "-") v = -v;
+  return v;
+}
+var DEFAULT_CAP = Dec("30.00");
+var DEFAULT_CAPS = { TX: Dec("25.00"), FL: Dec("20.00"), NY: Dec("45.00"), NJ: Dec("40.00"), PA: Dec("35.00"), OH: Dec("20.00"), IL: Dec("25.00"), IN: Dec("20.00"), OK: Dec("30.00"), KS: Dec("15.00") };
+function refHeader(rows) {
+  var header = rows[0].map(function (n) { return String(n).trim(); });
+  var set = {};
+  header.forEach(function (n, i) { set[n] = i; });
+  return { header: header, set: set };
+}
+function refCells(header, row) {
+  var cells = {};
+  header.forEach(function (n, i) { cells[n] = String(row[i]).trim(); });
+  return cells;
+}
+function rowBlank(row) {
+  return !row.length || row.every(function (c) { return !String(c).trim(); });
+}
+function loadCaps(text) {
+  var caps = {};
+  Object.keys(DEFAULT_CAPS).forEach(function (k) { caps[k] = DEFAULT_CAPS[k]; });
+  var rows = parseCsvRows(text);
+  if (!rows.length) return { error: "ERROR: caps CSV is empty, no header row found\n" };
+  var h = refHeader(rows);
+  var stateColumn = findColumn(h.set, ["state", "state_code"]);
+  var capColumn = findColumn(h.set, ["cap", "max_amount", "expected_cap"]);
+  if (stateColumn === null || capColumn === null) {
+    return { error: "ERROR: caps CSV needs state and cap columns (header is: " + h.header.join(", ") + ")\n" };
+  }
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    if (rowBlank(row)) continue;
+    if (row.length !== h.header.length) continue;
+    var cells = refCells(h.header, row);
+    var state = cells[stateColumn].toUpperCase();
+    var pm = parseMoney(cells[capColumn]);
+    if (!state || pm[0] === null || !pm[1]) {
+      return { error: "ERROR: caps CSV line " + (r + 1) + " has an invalid cap, so the file was not used\n" };
+    }
+    caps[state] = pm[0];
+  }
+  return { caps: caps };
+}
+function loadLoads(text) {
+  var rows = parseCsvRows(text);
+  if (!rows.length) return { error: "ERROR: loads CSV is empty, no header row found\n" };
+  var h = refHeader(rows);
+  var loadColumn = findColumn(h.set, ["load_id", "load", "id"]);
+  var truckColumn = findColumn(h.set, ["truck", "truck_id", "unit", "unit_id"]);
+  var dateColumn = findColumn(h.set, ["date", "load_date", "dispatch_date"]);
+  if (loadColumn === null || truckColumn === null || dateColumn === null) {
+    return { error: "ERROR: loads CSV needs load_id, truck, and date columns (header is: " + h.header.join(", ") + ")\n" };
+  }
+  var exact = {}, byTruckDay = {};
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    if (rowBlank(row)) continue;
+    if (row.length !== h.header.length) continue;
+    var cells = refCells(h.header, row);
+    var parsed = parseTimestamp(cells[dateColumn]);
+    if (!cells[loadColumn] || !cells[truckColumn] || parsed === null) continue;
+    var day = fmtDate(parsed);
+    exact[cells[loadColumn].toUpperCase() + "\u0000" + cells[truckColumn].toUpperCase() + "\u0000" + day] = true;
+    byTruckDay[cells[truckColumn].toUpperCase() + "\u0000" + day] = true;
+  }
+  return { exact: exact, byTruckDay: byTruckDay };
+}
+function loadOutOfService(text) {
+  var rows = parseCsvRows(text);
+  if (!rows.length) return { error: "ERROR: out-of-service CSV is empty, no header row found\n" };
+  var h = refHeader(rows);
+  var truckColumn = findColumn(h.set, ["truck", "truck_id", "unit", "unit_id"]);
+  var dateColumn = findColumn(h.set, ["date", "out_date", "service_date"]);
+  if (truckColumn === null || dateColumn === null) {
+    return { error: "ERROR: out-of-service CSV needs truck and date columns (header is: " + h.header.join(", ") + ")\n" };
+  }
+  var days = {};
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    if (rowBlank(row)) continue;
+    if (row.length !== h.header.length) continue;
+    var cells = refCells(h.header, row);
+    var parsed = parseTimestamp(cells[dateColumn]);
+    if (!cells[truckColumn] || parsed === null) continue;
+    days[cells[truckColumn].toUpperCase() + "\u0000" + fmtDate(parsed)] = true;
+  }
+  return { days: days };
+}
+function loadStates(text) {
+  var rows = parseCsvRows(text);
+  if (!rows.length) return { error: "ERROR: states CSV is empty, no header row found\n" };
+  var h = refHeader(rows);
+  var stateColumn = findColumn(h.set, ["state", "state_code"]);
+  if (stateColumn === null) {
+    return { error: "ERROR: states CSV needs a state column (header is: " + h.header.join(", ") + ")\n" };
+  }
+  var states = {};
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    if (rowBlank(row)) continue;
+    if (row.length !== h.header.length) continue;
+    var cells = refCells(h.header, row);
+    if (cells[stateColumn]) states[cells[stateColumn].toUpperCase()] = true;
+  }
+  return { states: states };
+}
+function provided(v) { return v !== undefined && v !== null && String(v).trim() !== ""; }
+window.runTool = function (inputText, options) {
+  options = options || {};
+  var dupMinutes = parseIntArg(options.dupMinutes === undefined || options.dupMinutes === "" ? "30" : String(options.dupMinutes));
+  if (dupMinutes === null || dupMinutes < 0) return "ERROR: --dup-minutes must be a whole number of at least 0\n";
+  var asOfText = options.asOf === undefined || options.asOf === "" ? "2026-11-28" : String(options.asOf);
+  var asOf = parseTimestamp(asOfText);
+  if (asOf === null) return "ERROR: --as-of " + pyRepr(asOfText) + " is not a readable date\n";
+  var caps = null, loads = null, outOfService = null, operatingStates = null;
+  if (provided(options.capsCsv)) {
+    var rc = loadCaps(String(options.capsCsv));
+    if (rc.error) return rc.error;
+    caps = rc.caps;
+  }
+  if (provided(options.loadsCsv)) {
+    var rl = loadLoads(String(options.loadsCsv));
+    if (rl.error) return rl.error;
+    loads = rl;
+  }
+  if (provided(options.outOfServiceCsv)) {
+    var ro = loadOutOfService(String(options.outOfServiceCsv));
+    if (ro.error) return ro.error;
+    outOfService = ro.days;
+  }
+  if (provided(options.statesCsv)) {
+    var rs = loadStates(String(options.statesCsv));
+    if (rs.error) return rs.error;
+    operatingStates = rs.states;
+  }
+  if (caps === null) { caps = {}; Object.keys(DEFAULT_CAPS).forEach(function (k) { caps[k] = DEFAULT_CAPS[k]; }); }
+  var rows = parseCsvRows(inputText || "");
+  if (!rows.length) return "ERROR: input is empty, no header row found\n";
+  var header = rows[0].map(function (n) { return String(n).trim(); });
+  var headerSet = {};
+  header.forEach(function (n, i) { headerSet[n] = i; });
+  var idColumn = findColumn(headerSet, ["transaction_id", "transaction", "id"]);
+  if (idColumn === null) return "ERROR: input has no transaction_id column (header is: " + header.join(", ") + ")\n";
+  var transponderColumn = findColumn(headerSet, ["transponder_id", "transponder", "tag_id", "tag", "tag_number"]);
+  var truckColumn = findColumn(headerSet, ["truck", "truck_id", "unit", "unit_id"]);
+  var dateColumn = findColumn(headerSet, ["date", "transaction_date", "datetime", "timestamp", "toll_date"]);
+  var facilityColumn = findColumn(headerSet, ["facility", "toll_facility", "plaza", "toll_plaza", "facility_name"]);
+  var stateColumn = findColumn(headerSet, ["state", "state_code"]);
+  var amountColumn = findColumn(headerSet, ["amount", "toll_amount", "charge", "toll_charge"]);
+  var loadColumn = findColumn(headerSet, ["load_id", "load"]);
+  var receiptColumn = findColumn(headerSet, ["receipt_reference", "receipt_ref", "receipt", "receipt_number", "receipt_id"]);
+  function cell(cells, col) { return col === null ? "" : (cells[col] !== undefined ? cells[col] : ""); }
+  var findings = [], transactions = [];
+  var seenIds = {};
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    var lineNumber = r + 1;
+    if (rowBlank(row)) continue;
+    if (row.length !== header.length) {
+      findings.push(F("row " + lineNumber, "malformed-row", "error",
+        "row has " + row.length + " fields but the header has " + header.length + ", so the row was skipped"));
+      continue;
+    }
+    var cells = {};
+    header.forEach(function (n, i) { cells[n] = String(row[i]).trim(); });
+    var txnId = cells[idColumn] || ("row " + lineNumber);
+    if (seenIds[txnId]) {
+      findings.push(F(txnId, "duplicate-transaction", "error",
+        "transaction id appears more than once in the export, so the same charge is listed twice"));
+    } else seenIds[txnId] = true;
+    var txn = {
+      id: txnId, transponder: cell(cells, transponderColumn), truck: cell(cells, truckColumn),
+      date: null, facility: cell(cells, facilityColumn), state: cell(cells, stateColumn),
+      amount: null, loadId: cell(cells, loadColumn), receipt: cell(cells, receiptColumn),
+      amountInvalid: false, line: lineNumber
+    };
+    if (!txn.transponder) {
+      findings.push(F(txnId, "missing-transponder", "error",
+        "transponder id is empty, so the charge cannot be tied to a tag"));
+    }
+    if (!txn.truck) {
+      findings.push(F(txnId, "missing-truck", "error",
+        "truck is empty, so the charge cannot be tied to a unit"));
+    }
+    if (!txn.facility) {
+      findings.push(F(txnId, "missing-facility", "error",
+        "toll facility is empty, so the charge cannot be tied to a plaza"));
+    }
+    if (!txn.state) {
+      findings.push(F(txnId, "missing-state", "error",
+        "state is empty, so the charge cannot be checked against a cap or the operating states"));
+    }
+    if (dateColumn !== null) {
+      var rawDate = cells[dateColumn];
+      if (!rawDate) {
+        findings.push(F(txnId, "invalid-date", "error",
+          "date is empty, so the charge cannot be checked for duplicates, loads, or out-of-service days"));
+      } else {
+        var parsedDate = parseTimestamp(rawDate);
+        if (parsedDate === null) {
+          findings.push(F(txnId, "invalid-date", "error",
+            "date " + pyRepr(rawDate) + " is not a readable date"));
+        } else txn.date = parsedDate;
+      }
+    }
+    if (amountColumn !== null) {
+      var rawAmount = cells[amountColumn];
+      if (rawAmount === "") {
+        findings.push(F(txnId, "missing-amount", "error",
+          "amount is empty, so the charge was left out of the toll totals"));
+      } else {
+        var am = parseMoney(rawAmount);
+        if (!am[1]) {
+          txn.amountInvalid = true;
+          findings.push(F(txnId, "invalid-amount", "error",
+            "amount " + pyRepr(rawAmount) + " is not a valid non-negative amount, so it was left out of the toll totals"));
+        } else txn.amount = am[0];
+      }
+    }
+    transactions.push(txn);
+  }
+  var seenCharges = [];
+  transactions.forEach(function (txn) {
+    var txnId = txn.id;
+    if (!txn.receipt) {
+      findings.push(F(txnId, "toll-no-receipt", "warning",
+        "toll has no receipt reference, so the charge cannot be proved against the statement"));
+    }
+    if (txn.date !== null && fmtDate(txn.date) > fmtDate(asOf)) {
+      findings.push(F(txnId, "future-toll", "error",
+        "date " + fmtDate(txn.date) + " is after the as-of date " + fmtDate(asOf) + ", so the charge is dated in the future"));
+    }
+    if (txn.amount !== null && txn.state) {
+      var cap = caps[txn.state.toUpperCase()] !== undefined ? caps[txn.state.toUpperCase()] : DEFAULT_CAP;
+      if (decCmp(txn.amount, cap) > 0) {
+        findings.push(F(txnId, "toll-over-cap", "error",
+          "amount " + moneyStr(txn.amount) + " is above the expected cap of " + moneyStr(cap) + " for " + txn.state.toUpperCase() + ", so the charge looks wrong"));
+      }
+    }
+    if (txn.date !== null && txn.truck) {
+      var day = fmtDate(txn.date);
+      if (loads === null) {
+        if (!txn.loadId) {
+          findings.push(F(txnId, "toll-no-load", "error",
+            "toll has no load id, so it cannot be tied to a load on " + fmtDate(txn.date)));
+        }
+      } else {
+        if (txn.loadId) {
+          var key = txn.loadId.toUpperCase() + "\u0000" + txn.truck.toUpperCase() + "\u0000" + day;
+          if (!loads.exact[key]) {
+            findings.push(F(txnId, "toll-no-load", "error",
+              "load " + txn.loadId + " is not assigned to truck " + txn.truck + " on " + fmtDate(txn.date) + ", so the toll has no load"));
+          }
+        } else if (!loads.byTruckDay[txn.truck.toUpperCase() + "\u0000" + day]) {
+          findings.push(F(txnId, "toll-no-load", "error",
+            "no load is assigned to truck " + txn.truck + " on " + fmtDate(txn.date) + ", so the toll has no load"));
+        }
+      }
+      if (outOfService !== null && outOfService[txn.truck.toUpperCase() + "\u0000" + day]) {
+        findings.push(F(txnId, "toll-out-of-service", "error",
+          "truck " + txn.truck + " was out of service on " + fmtDate(txn.date) + ", so it cannot have passed a toll plaza that day"));
+      }
+    }
+    if (operatingStates !== null && txn.state && !operatingStates[txn.state.toUpperCase()]) {
+      findings.push(F(txnId, "toll-unknown-state", "error",
+        "state " + txn.state.toUpperCase() + " is not one of the states the fleet operates in, so the charge does not belong to this fleet"));
+    }
+    if (txn.date !== null && txn.transponder && txn.facility) {
+      var match = null;
+      for (var s = 0; s < seenCharges.length; s++) {
+        var seen = seenCharges[s];
+        if (seen.tag !== txn.transponder.toLowerCase()) continue;
+        if (seen.facility !== txn.facility.toLowerCase()) continue;
+        var minutes = (txn.date.ms - seen.date.ms) / 60000;
+        if (minutes >= 0 && minutes <= dupMinutes) { match = { id: seen.id, minutes: minutes }; break; }
+      }
+      if (match !== null) {
+        findings.push(F(txnId, "duplicate-toll", "error",
+          "same transponder " + txn.transponder + " at " + txn.facility + " " + fmtMinutes(match.minutes) + " minutes after transaction " + match.id + ", so this looks like the same toll charged twice"));
+      }
+      seenCharges.push({ id: txnId, tag: txn.transponder.toLowerCase(), facility: txn.facility.toLowerCase(), date: txn.date });
+    }
+  });
+  var errors = findings.filter(function (f) { return f.severity === "error"; }).length;
+  var warnings = findings.length - errors;
+  var total = Dec(0);
+  var perTruck = {}, perState = {};
+  transactions.forEach(function (txn) {
+    if (txn.amount === null) return;
+    total = decAdd(total, txn.amount);
+    var truck = txn.truck || "(no truck)";
+    var state = txn.state ? txn.state.toUpperCase() : "(no state)";
+    [[perTruck, truck], [perState, state]].forEach(function (pair) {
+      var rowT = pair[0][pair[1]];
+      if (!rowT) { rowT = { transactions: 0, total: Dec(0) }; pair[0][pair[1]] = rowT; }
+      rowT.transactions += 1;
+      rowT.total = decAdd(rowT.total, txn.amount);
+    });
+  });
+  function count(rule) { return findings.filter(function (f) { return f.rule === rule; }).length; }
+  function totalsLines(title, table) {
+    var out = ["", title, padRight("name", 12) + " " + padLeft("transactions", 12) + " " + padLeft("total", 12)];
+    var entries = Object.keys(table).map(function (k) { return [k, table[k]]; });
+    entries.sort(function (a, b) {
+      var c = decCmp(b[1].total, a[1].total);
+      if (c !== 0) return c;
+      return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0);
+    });
+    entries.forEach(function (e) {
+      out.push(padRight(e[0].slice(0, 12), 12) + " " + padLeft(String(e[1].transactions), 12) + " " + padLeft(moneyStr(e[1].total), 12));
+    });
+    return out;
+  }
+  var lines = findings.map(findingStr);
+  lines.push("");
+  lines.push("Transactions: " + transactions.length + ", findings: " + findings.length + ", errors: " + errors + ", warnings: " + warnings);
+  lines.push("Total tolls: " + moneyStr(total));
+  lines.push("Duplicate tolls: " + count("duplicate-toll") + ", tolls with no load: " + count("toll-no-load") + ", tolls over cap: " + count("toll-over-cap") + ", tolls with no receipt: " + count("toll-no-receipt") + ", out-of-service tolls: " + count("toll-out-of-service") + ", tolls in unknown states: " + count("toll-unknown-state") + ", future tolls: " + count("future-toll"));
+  lines = lines.concat(totalsLines("Per-truck toll totals:", perTruck));
+  lines = lines.concat(totalsLines("Per-state toll totals:", perState));
+  if (findings.length === 0) { lines.push(""); lines.push("All tolls clean."); }
+  return lines.join("\n") + "\n";
+};
+</script>
+<script>
+var SAMPLE = "transaction_id,transponder_id,truck,date,facility,state,amount,load_id,receipt_reference\nT-101,TAG-1001,TRK-01,2026-11-20 08:15,Dallas North Tollway,TX,12.50,LD-5001,RCP-9001\nT-102,TAG-1001,TRK-01,2026-11-20 08:32,Dallas North Tollway,TX,12.50,LD-5001,RCP-9002\nT-103,TAG-1002,TRK-02,2026-11-20 09:00,I-95 Express,FL,18.00,LD-5002,RCP-9003\nT-104,TAG-1003,TRK-03,2026-11-20 10:00,George Washington Bridge,NY,68.00,LD-5003,RCP-9004\nT-105,TAG-1004,TRK-04,2026-11-21 07:30,Ohio Turnpike,OH,15.00,,RCP-9005\nT-106,TAG-1005,TRK-05,2026-11-21 08:00,PA Turnpike,PA,22.00,LD-5006,RCP-9006\nT-107,TAG-1006,TRK-06,2026-11-21 09:15,I-405 Express,CA,9.50,LD-5007,\nT-108,TAG-1007,TRK-07,2026-11-21 11:00,SR-91 Express,CA,11.00,LD-5008,RCP-9008\nT-109,TAG-1008,TRK-08,2026-11-22 06:45,I-35W Express,TX,8.75,LD-5009,RCP-9009\nT-110,TAG-1001,TRK-01,2026-11-22 07:00,Sam Houston Tollway,TX,14.25,LD-5010,RCP-9010\nT-111,TAG-1002,TRK-02,2026-11-22 08:00,Florida Turnpike,FL,21.50,LD-5011,RCP-9011\nT-112,TAG-1009,TRK-09,2026-11-22 09:30,I-44 Turner Turnpike,OK,19.00,LD-5012,RCP-9012\nT-113,TAG-1010,TRK-10,2026-11-22 10:00,Kansas Turnpike,KS,12.00,LD-5013,RCP-9013\nT-114,TAG-1003,TRK-03,2026-11-23 08:00,New Jersey Turnpike,NJ,42.00,LD-5014,RCP-9014\nT-115,TAG-1004,TRK-04,2026-11-23 09:00,Indiana Toll Road,IN,16.00,LD-5015,RCP-9015\nT-116,TAG-1005,TRK-05,2026-11-23 10:30,Illinois Tollway,IL,27.50,LD-5016,RCP-9016\nT-117,TAG-1006,TRK-06,2026-11-23 11:00,Dallas North Tollway,TX,12.50,LD-5017,\nT-118,TAG-1007,TRK-07,2026-11-24 07:15,SR-73 Toll Road,CA,8.00,LD-5018,RCP-9018\nT-119,TAG-1008,TRK-08,2026-11-24 08:00,I-95 Express,FL,abc,LD-5019,RCP-9019\nT-120,TAG-1009,TRK-09,2026-11-24 09:00,Ohio Turnpike,OH,,LD-5027,RCP-9020\nT-101,TAG-1011,TRK-11,2026-11-24 10:00,I-35W Express,TX,9.00,LD-5021,RCP-9021\nT-121,Bad Row,111111,2026-11-01,2026-11-02,100.00,30,2026-11-01,2026-10-28,paid,extra-field,another-field\nT-121,TAG-1012,TRK-12,2026-11-25 08:00,Dallas North Tollway,TX,12.50,LD-5022,RCP-9022\nT-122,TAG-1013,TRK-13,2026-11-25 09:00,Florida Turnpike,FL,15.00,LD-5023,RCP-9023\nT-123,TAG-1014,TRK-14,not-a-date,Ohio Turnpike,OH,14.00,LD-5024,RCP-9024\nT-124,TAG-1015,TRK-15,2026-11-25 11:00,,TX,10.00,LD-5025,RCP-9025\nT-125,TAG-1016,TRK-16,2026-11-29 08:00,Dallas North Tollway,TX,13.00,LD-5026,RCP-9026\nT-126,TAG-1001,TRK-01,2026-11-20 09:20,Dallas North Tollway,TX,12.50,LD-5001,RCP-9027\nT-127,TAG-1017,TRK-17,2026-11-25 12:00,Florida Turnpike,FL,15.00,LD-5001,RCP-9028\nT-128,,TRK-18,2026-11-25 13:00,Ohio Turnpike,OH,14.00,LD-5028,RCP-9029\nT-129,TAG-1019,,2026-11-25 14:00,Ohio Turnpike,OH,14.00,LD-5029,RCP-9030\nT-130,TAG-1020,TRK-20,2026-11-25 15:00,Kansas Turnpike,,12.00,LD-5030,RCP-9031\n";
+var SAMPLE_CLEAN = "transaction_id,transponder_id,truck,date,facility,state,amount,load_id,receipt_reference\nC-201,TAG-2001,TRK-21,2026-11-20 08:00,Dallas North Tollway,TX,12.50,LD-6001,RCP-9101\nC-202,TAG-2002,TRK-22,2026-11-21 09:00,Florida Turnpike,FL,15.00,LD-6002,RCP-9102\nC-203,TAG-2003,TRK-23,2026-11-23 10:00,Ohio Turnpike,OH,14.00,LD-6003,RCP-9103\nC-204,TAG-2004,TRK-24,2026-11-24 11:00,Kansas Turnpike,KS,11.00,LD-6004,RCP-9104\n";
+var SAMPLE_WARNINGS = "transaction_id,transponder_id,truck,date,facility,state,amount,load_id,receipt_reference\nW-301,TAG-3001,TRK-31,2026-11-20 08:00,Dallas North Tollway,TX,12.50,LD-7001,\nW-302,TAG-3002,TRK-32,2026-11-21 09:00,Florida Turnpike,FL,15.00,LD-7002,\n";
+var SAMPLE_LOADS = "load_id,truck,date\nLD-5001,TRK-01,2026-11-20\nLD-5002,TRK-02,2026-11-20\nLD-5003,TRK-03,2026-11-20\nLD-5006,TRK-05,2026-11-21\nLD-5007,TRK-06,2026-11-21\nLD-5008,TRK-07,2026-11-21\nLD-5009,TRK-08,2026-11-22\nLD-5010,TRK-01,2026-11-22\nLD-5011,TRK-02,2026-11-22\nLD-5012,TRK-09,2026-11-22\nLD-5013,TRK-10,2026-11-22\nLD-5014,TRK-03,2026-11-23\nLD-5015,TRK-04,2026-11-23\nLD-5016,TRK-05,2026-11-23\nLD-5017,TRK-06,2026-11-23\nLD-5018,TRK-07,2026-11-24\nLD-5019,TRK-08,2026-11-24\nLD-5021,TRK-11,2026-11-24\nLD-5022,TRK-12,2026-11-25\nLD-5023,TRK-13,2026-11-25\nLD-5024,TRK-14,2026-11-25\nLD-5025,TRK-15,2026-11-25\nLD-5026,TRK-16,2026-11-29\nLD-5027,TRK-09,2026-11-24\nLD-5028,TRK-18,2026-11-25\nLD-5030,TRK-20,2026-11-25\n";
+var SAMPLE_OOS = "truck,date\nTRK-05,2026-11-21\nTRK-07,2026-11-25\n";
+var SAMPLE_STATES = "state\nTX\nFL\nNY\nOH\nPA\nIL\nIN\nOK\nKS\nNJ\n";
+var SAMPLE_CAPS = "state,cap\nTX,25.00\nFL,20.00\nNY,45.00\nNJ,40.00\nPA,35.00\nOH,20.00\nIL,25.00\nIN,20.00\nOK,30.00\nKS,15.00\n";
+var inputEl = document.getElementById("input");
+var outEl = document.getElementById("out");
+var loadsEl = document.getElementById("ref-loads");
+var oosEl = document.getElementById("ref-oos");
+var statesEl = document.getElementById("ref-states");
+var capsEl = document.getElementById("ref-caps");
+var lastReport = "";
+document.getElementById("file").addEventListener("change", function (ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () { inputEl.value = String(reader.result || ""); };
+  reader.readAsText(f);
+});
+document.getElementById("sample").addEventListener("click", function () {
+  inputEl.value = SAMPLE;
+  loadsEl.value = SAMPLE_LOADS;
+  oosEl.value = SAMPLE_OOS;
+  statesEl.value = SAMPLE_STATES;
+  capsEl.value = SAMPLE_CAPS;
+});
+document.getElementById("sample-clean").addEventListener("click", function () {
+  inputEl.value = SAMPLE_CLEAN;
+  loadsEl.value = ""; oosEl.value = ""; statesEl.value = ""; capsEl.value = "";
+});
+document.getElementById("sample-warnings").addEventListener("click", function () {
+  inputEl.value = SAMPLE_WARNINGS;
+  loadsEl.value = ""; oosEl.value = ""; statesEl.value = ""; capsEl.value = "";
+});
+document.getElementById("run").addEventListener("click", function () {
+  var options = {
+    dupMinutes: document.getElementById("opt-dup").value,
+    asOf: document.getElementById("opt-asof").value,
+    loadsCsv: loadsEl.value,
+    outOfServiceCsv: oosEl.value,
+    statesCsv: statesEl.value,
+    capsCsv: capsEl.value
+  };
+  try {
+    lastReport = window.runTool(inputEl.value, options);
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+});
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "truck-toll-report.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
