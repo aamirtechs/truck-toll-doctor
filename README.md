@@ -237,6 +237,14 @@ OK                      1       $19.00
 IN                      1       $16.00
 (no state)              1       $12.00
 KS                      1       $12.00
+
+Largest toll charges:
+transaction  facility                    amount
+T-104        George Washington Bridge    $68.00
+T-114        New Jersey Turnpike         $42.00
+T-116        Illinois Tollway            $27.50
+T-106        PA Turnpike                 $22.00
+T-111        Florida Turnpike            $21.50
 ```
 
 The sample has 32 rows; the malformed row 23 is skipped, so
