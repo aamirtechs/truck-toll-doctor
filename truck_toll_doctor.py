@@ -338,7 +338,7 @@ def load_states(path):
     return states
 
 
-def parse_csv(path, as_of):
+def parse_csv(path, as_of, truck=None):
     """Parse a toll transactions CSV export.
 
     Returns (transactions, findings). Each transaction is a
@@ -346,7 +346,8 @@ def parse_csv(path, as_of):
     state, amount, load id, and receipt reference. Rows with
     the wrong number of fields are reported as malformed-row
     errors and skipped, never a crash. A UTF-8 BOM header is
-    handled. Extra columns are ignored.
+    handled. Extra columns are ignored. If truck is supplied, only
+    rows with a matching truck ID (ignoring case) are checked.
     """
     findings = []
     transactions = []
@@ -375,6 +376,12 @@ def parse_csv(path, as_of):
                      "tag", "tag_number"))
         truck_column = find_column(
             header, ("truck", "truck_id", "unit", "unit_id"))
+        truck_filter = truck.casefold() if truck is not None else None
+        truck_index = None
+        if truck_filter is not None:
+            if truck_column is None:
+                raise ValueError("%s has no truck column for --truck" % path)
+            truck_index = header.index(truck_column)
         date_column = find_column(
             header, ("date", "transaction_date", "datetime",
                      "timestamp", "toll_date"))
@@ -392,6 +399,10 @@ def parse_csv(path, as_of):
         seen_ids = set()
         for line_number, row in enumerate(reader, start=2):
             if not row or all(not cell.strip() for cell in row):
+                continue
+            if truck_index is not None and (
+                    len(row) <= truck_index
+                    or row[truck_index].strip().casefold() != truck_filter):
                 continue
             if len(row) != len(header):
                 findings.append(Finding(
@@ -732,6 +743,8 @@ def build_parser():
     parser.add_argument("--as-of", default=None,
                         help="date to compare toll dates against, "
                         "for example 2026-11-28 (default: now)")
+    parser.add_argument("--truck", metavar="ID",
+                        help="audit only this truck ID (case-insensitive)")
     parser.add_argument("--json", action="store_true",
                         help="emit JSON instead of text")
     parser.add_argument("--check", action="store_true",
@@ -764,7 +777,8 @@ def main(argv=None):
             if args.out_of_service_file is not None else None
         operating_states = load_states(args.states_file) \
             if args.states_file is not None else None
-        transactions, findings = parse_csv(args.csv_file, as_of)
+        transactions, findings = parse_csv(args.csv_file, as_of,
+                                           truck=args.truck)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
