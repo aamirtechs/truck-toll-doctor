@@ -748,6 +748,24 @@ class TestCli(unittest.TestCase):
                       "out-of-service tolls: 1, tolls in unknown "
                       "states: 3, future tolls: 1", output)
 
+    def test_truck_filter_matches_case_insensitively(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sample = os.path.join(base, "examples", "sample.csv")
+        for truck in ("TRK-01", "trk-01"):
+            with self.subTest(truck=truck):
+                code, output = self.run_cli(
+                    [sample, "--as-of", "2026-11-28", "--json",
+                     "--truck", truck])
+                self.assertEqual(code, 0)
+                report = json.loads(output)
+                self.assertEqual(report["transactions"], 4)
+                self.assertEqual(report["errors"], 1)
+                self.assertEqual(report["warnings"], 0)
+                self.assertEqual(set(report["per_truck"]), {"TRK-01"})
+                self.assertEqual(
+                    [(f["transaction"], f["rule"]) for f in report["findings"]],
+                    [("T-102", "duplicate-toll")])
+
     def test_clean_file_end_to_end(self):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         clean = os.path.join(base, "examples", "clean.csv")

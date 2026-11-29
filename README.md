@@ -333,6 +333,7 @@ report to a file.
 | `--states-file` | CSV with a state column listing the states the fleet operates in |
 | `--dup-minutes` | Time window in minutes inside which the same tag at the same facility counts as a duplicate charge (default: 30) |
 | `--as-of` | Date to compare toll dates against, for example 2026-11-28 (default: now) |
+| `--truck ID` | Audit only rows matching this truck ID (case-insensitive); omit it to audit all trucks |
 | `--json` | Emit JSON instead of text |
 | `--check` | Exit 1 if any error is found |
 | `--strict` | With --check, also exit 1 on warnings |
