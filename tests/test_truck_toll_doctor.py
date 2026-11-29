@@ -695,6 +695,26 @@ class TestCli(unittest.TestCase):
             report = json.loads(output)
             self.assertEqual(report["transactions"], 1)
 
+    def test_highest_toll_state_for_sample_and_clean_exports(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for name, expected in (
+                ("sample.csv", "TX (10 transactions, $117.50)"),
+                ("clean.csv", "FL (1 transaction, $15.00)")):
+            with self.subTest(name=name):
+                path = os.path.join(base, "examples", name)
+                code, output = self.run_cli([path, "--as-of", "2026-11-28"])
+                self.assertEqual(code, 0)
+                self.assertIn("Highest toll state: " + expected, output)
+
+    def test_highest_toll_state_is_omitted_without_valid_charges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            row = list(CLEAN_ROW)
+            row[6] = "invalid"
+            path = write_csv(directory, [row])
+            code, output = self.run_cli([path])
+            self.assertEqual(code, 0)
+            self.assertNotIn("Highest toll state:", output)
+
     def test_out_writes_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_csv(directory, [CLEAN_ROW])
