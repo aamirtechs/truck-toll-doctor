@@ -58,7 +58,7 @@ Dates accept ISO 8601 with or without a timezone
 `2026-11-20T08:15:00Z`), plus day/month/year and
 month/day/year forms. A date with no timezone is read as
 UTC. Amounts accept a plain number, with an optional
-dollar sign and thousands commas (`$1,200.00`).
+dollar sign and thousands commas. If an amount contains a comma, enclose the CSV field in double quotes, for example `"$1,200.00"`.
 
 ```csv
 transaction_id,transponder_id,truck,date,facility,state,amount,load_id,receipt_reference
