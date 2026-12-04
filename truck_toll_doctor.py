@@ -683,6 +683,17 @@ def render_text(transactions, findings, summary, caps=None):
                  "%(findings)d, errors: %(errors)d, warnings: "
                  "%(warnings)d" % summary)
     lines.append("Total tolls: %s" % money(summary["total_amount"]))
+    named_states = [(state, totals)
+                    for state, totals in summary["per_state"].items()
+                    if state != "(no state)"]
+    if named_states:
+        state, totals = min(named_states,
+                            key=lambda item: (-item[1]["total"], item[0]))
+        count = totals["transactions"]
+        lines.append("Highest toll state: %s (%d %s, %s)"
+                     % (state, count,
+                        "transaction" if count == 1 else "transactions",
+                        money(totals["total"])))
     lines.append("Duplicate tolls: %d, tolls with no load: %d, "
                  "tolls over cap: %d, tolls with no receipt: %d, "
                  "out-of-service tolls: %d, tolls in unknown "

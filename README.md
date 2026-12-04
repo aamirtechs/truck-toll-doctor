@@ -198,6 +198,7 @@ ERROR [toll-no-load] T-127: load LD-5001 is not assigned to truck TRK-17 on 2026
 
 Transactions: 31, findings: 23, errors: 21, warnings: 2
 Total tolls: $491.00
+Highest toll state: TX (10 transactions, $117.50)
 Duplicate tolls: 1, tolls with no load: 2, tolls over cap: 4, tolls with no receipt: 2, out-of-service tolls: 1, tolls in unknown states: 3, future tolls: 1
 
 Per-truck toll totals:
@@ -294,6 +295,7 @@ python3 truck_toll_doctor.py examples/clean.csv --check
 
 Transactions: 4, findings: 0, errors: 0, warnings: 0
 Total tolls: $52.50
+Highest toll state: FL (1 transaction, $15.00)
 Duplicate tolls: 0, tolls with no load: 0, tolls over cap: 0, tolls with no receipt: 0, out-of-service tolls: 0, tolls in unknown states: 0, future tolls: 0
 
 Per-truck toll totals:
