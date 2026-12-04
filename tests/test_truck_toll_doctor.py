@@ -748,6 +748,37 @@ class TestCli(unittest.TestCase):
                       "out-of-service tolls: 1, tolls in unknown "
                       "states: 3, future tolls: 1", output)
 
+        table = output.split("Per-facility toll totals:\n")[1].splitlines()
+        self.assertEqual(table[0].split(), ["facility", "transactions", "total", "over-cap"])
+        self.assertEqual([line.rsplit(None, 3) for line in table[1:]], [
+            ["Dallas North Tollway", "6", "$75.50", "0"],
+            ["George Washington Bridge", "1", "$68.00", "1"],
+            ["Ohio Turnpike", "4", "$57.00", "0"],
+            ["Florida Turnpike", "3", "$51.50", "1"],
+            ["New Jersey Turnpike", "1", "$42.00", "1"],
+            ["Illinois Tollway", "1", "$27.50", "1"],
+            ["Kansas Turnpike", "2", "$24.00", "0"],
+            ["PA Turnpike", "1", "$22.00", "0"],
+            ["I-44 Turner Turnpike", "1", "$19.00", "0"],
+            ["I-95 Express", "1", "$18.00", "0"],
+            ["I-35W Express", "2", "$17.75", "0"],
+            ["Indiana Toll Road", "1", "$16.00", "0"],
+            ["Sam Houston Tollway", "1", "$14.25", "0"],
+            ["SR-91 Express", "1", "$11.00", "0"],
+            ["(no facility)", "1", "$10.00", "0"],
+            ["I-405 Express", "1", "$9.50", "0"],
+            ["SR-73 Toll Road", "1", "$8.00", "0"],
+        ])
+
+    def test_facility_table_uses_cap_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_csv(directory, [CLEAN_ROW])
+            caps = write_csv(directory, [["TX", "10"]], header="state,cap", name="caps.csv")
+            code, output = self.run_cli([path, "--cap-file", caps])
+            self.assertEqual(code, 0)
+            table = output.split("Per-facility toll totals:\n")[1].splitlines()
+            self.assertEqual(table[1].rsplit(None, 3), ["Dallas North Tollway", "1", "$12.50", "1"])
+
     def test_clean_file_end_to_end(self):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         clean = os.path.join(base, "examples", "clean.csv")

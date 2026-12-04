@@ -237,6 +237,26 @@ OK                      1       $19.00
 IN                      1       $16.00
 (no state)              1       $12.00
 KS                      1       $12.00
+
+Per-facility toll totals:
+facility                 transactions        total over-cap
+Dallas North Tollway                6       $75.50        0
+George Washington Bridge            1       $68.00        1
+Ohio Turnpike                       4       $57.00        0
+Florida Turnpike                    3       $51.50        1
+New Jersey Turnpike                 1       $42.00        1
+Illinois Tollway                    1       $27.50        1
+Kansas Turnpike                     2       $24.00        0
+PA Turnpike                         1       $22.00        0
+I-44 Turner Turnpike                1       $19.00        0
+I-95 Express                        1       $18.00        0
+I-35W Express                       2       $17.75        0
+Indiana Toll Road                   1       $16.00        0
+Sam Houston Tollway                 1       $14.25        0
+SR-91 Express                       1       $11.00        0
+(no facility)                       1       $10.00        0
+I-405 Express                       1        $9.50        0
+SR-73 Toll Road                     1        $8.00        0
 ```
 
 The sample has 32 rows; the malformed row 23 is skipped, so
@@ -289,6 +309,13 @@ FL                      1       $15.00
 OH                      1       $14.00
 TX                      1       $12.50
 KS                      1       $11.00
+
+Per-facility toll totals:
+facility             transactions        total over-cap
+Florida Turnpike                1       $15.00        0
+Ohio Turnpike                   1       $14.00        0
+Dallas North Tollway            1       $12.50        0
+Kansas Turnpike                 1       $11.00        0
 
 All tolls clean.
 ```

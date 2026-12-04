@@ -485,6 +485,15 @@ def parse_csv(path, as_of):
     return transactions, findings
 
 
+def exceeded_cap(txn, caps):
+    """Return the applicable cap for an over-cap charge."""
+    if txn["amount"] is not None and txn["state"]:
+        cap = caps.get(txn["state"].upper(), DEFAULT_CAP)
+        if txn["amount"] > cap:
+            return cap
+    return None
+
+
 def audit(transactions, as_of, caps=None, loads=None,
           out_of_service=None, operating_states=None,
           dup_minutes=DEFAULT_DUP_MINUTES):
@@ -516,15 +525,14 @@ def audit(transactions, as_of, caps=None, loads=None,
                 "date %s is after the as-of date %s, so "
                 "the charge is dated in the future"
                 % (fmt_date(txn["date"]), fmt_date(as_of))))
-        if txn["amount"] is not None and txn["state"]:
-            cap = caps.get(txn["state"].upper(), DEFAULT_CAP)
-            if txn["amount"] > cap:
-                findings.append(Finding(
-                    txn_id, "toll-over-cap", "error",
-                    "amount %s is above the expected cap of "
-                    "%s for %s, so the charge looks wrong"
-                    % (money(txn["amount"]), money(cap),
-                       txn["state"].upper())))
+        cap = exceeded_cap(txn, caps)
+        if cap is not None:
+            findings.append(Finding(
+                txn_id, "toll-over-cap", "error",
+                "amount %s is above the expected cap of "
+                "%s for %s, so the charge looks wrong"
+                % (money(txn["amount"]), money(cap),
+                   txn["state"].upper())))
         if txn["date"] is not None and txn["truck"]:
             day = txn["date"].date()
             if loads is None:
@@ -645,7 +653,29 @@ def render_totals_table(title, table):
     return lines
 
 
-def render_text(transactions, findings, summary):
+def render_facility_table(transactions, caps):
+    totals = {}
+    for txn in transactions:
+        if txn["amount"] is None:
+            continue
+        facility = txn["facility"] or "(no facility)"
+        row = totals.setdefault(facility, {"transactions": 0, "total": Decimal("0"),
+                                           "over_cap": 0})
+        row["transactions"] += 1
+        row["total"] += txn["amount"]
+        if exceeded_cap(txn, caps) is not None:
+            row["over_cap"] += 1
+
+    width = max([len("facility")] + [len(name) for name in totals])
+    lines = ["", "Per-facility toll totals:",
+             "%-*s %12s %12s %8s" % (width, "facility", "transactions", "total", "over-cap")]
+    for name, row in sorted(totals.items(), key=lambda item: (-item[1]["total"], item[0])):
+        lines.append("%-*s %12d %12s %8d" % (width, name, row["transactions"],
+                                             money(row["total"]), row["over_cap"]))
+    return lines
+
+
+def render_text(transactions, findings, summary, caps=None):
     """Render the text report."""
     lines = [str(item) for item in findings]
     lines.append("")
@@ -668,6 +698,7 @@ def render_text(transactions, findings, summary):
                                      summary["per_truck"]))
     lines.extend(render_totals_table("Per-state toll totals:",
                                      summary["per_state"]))
+    lines.extend(render_facility_table(transactions, DEFAULT_CAPS if caps is None else caps))
     if summary["findings"] == 0:
         lines.append("")
         lines.append("All tolls clean.")
@@ -776,7 +807,7 @@ def main(argv=None):
     if args.json:
         report = render_json(transactions, findings, summary)
     else:
-        report = render_text(transactions, findings, summary)
+        report = render_text(transactions, findings, summary, caps=caps)
     if args.out is not None:
         try:
             with open(args.out, "w", encoding="utf-8") as handle:
