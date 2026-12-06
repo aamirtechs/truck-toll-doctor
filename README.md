@@ -100,8 +100,9 @@ load. Example files ship in `examples/`.
   overrides the built-in per-state caps. The built-in
   caps are TX 25.00, FL 20.00, NY 45.00, NJ 40.00, PA
   35.00, OH 20.00, IL 25.00, IN 20.00, OK 30.00, and KS
-  15.00, and any state not listed uses a default cap of
-  30.00. A toll exactly at its cap passes.
+  15.00. A cap file changes only the states it lists;
+  other states keep their built-in caps, or 30.00 if
+  they have no built-in cap. A toll exactly at its cap passes.
 
 ## What it checks
 
