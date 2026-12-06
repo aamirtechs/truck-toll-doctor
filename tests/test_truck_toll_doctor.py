@@ -640,6 +640,16 @@ class TestOutput(unittest.TestCase):
         text = ttd.render_text(transactions, findings, summary)
         self.assertLess(text.index("TRK-02"), text.index("TRK-01"))
 
+    def test_largest_tolls_skip_missing_amounts_and_break_ties_by_id(self):
+        transactions = [
+            {"id": "T-02", "facility": "Second", "amount": Decimal("5.00")},
+            {"id": "T-99", "facility": "Missing", "amount": None},
+            {"id": "T-01", "facility": "First", "amount": Decimal("5.00")},
+        ]
+        lines = ttd.render_largest_tolls(transactions)
+        self.assertEqual([line.split()[0] for line in lines[3:]],
+                         ["T-01", "T-02"])
+
     def test_json_output(self):
         row = list(CLEAN_ROW)
         row[8] = ""
@@ -768,7 +778,8 @@ class TestCli(unittest.TestCase):
                       "out-of-service tolls: 1, tolls in unknown "
                       "states: 3, future tolls: 1", output)
 
-        table = output.split("Per-facility toll totals:\n")[1].splitlines()
+        section = output.split("Per-facility toll totals:\n", 1)[1]
+        table = section.split("\n\n", 1)[0].splitlines()
         self.assertEqual(table[0].split(), ["facility", "transactions", "total", "over-cap"])
         self.assertEqual([line.rsplit(None, 3) for line in table[1:]], [
             ["Dallas North Tollway", "6", "$75.50", "0"],
@@ -807,6 +818,22 @@ class TestCli(unittest.TestCase):
         self.assertIn("Transactions: 4, findings: 0, errors: 0, "
                       "warnings: 0", output)
         self.assertIn("All tolls clean.", output)
+
+    def test_sample_file_shows_five_largest_tolls(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sample = os.path.join(base, "examples", "sample.csv")
+        code, output = self.run_cli([sample, "--as-of", "2026-11-28"])
+        self.assertEqual(code, 0)
+        self.assertLess(output.index("Per-state toll totals:"),
+                        output.index("Largest toll charges:"))
+        rows = output.split("Largest toll charges:\n", 1)[1].splitlines()[1:]
+        self.assertEqual([row.split() for row in rows], [
+            ["T-104", "George", "Washington", "Bridge", "$68.00"],
+            ["T-114", "New", "Jersey", "Turnpike", "$42.00"],
+            ["T-116", "Illinois", "Tollway", "$27.50"],
+            ["T-106", "PA", "Turnpike", "$22.00"],
+            ["T-111", "Florida", "Turnpike", "$21.50"],
+        ])
 
     def test_warnings_only_file_end_to_end(self):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
