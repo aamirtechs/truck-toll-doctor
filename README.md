@@ -258,6 +258,14 @@ SR-91 Express                       1       $11.00        0
 (no facility)                       1       $10.00        0
 I-405 Express                       1        $9.50        0
 SR-73 Toll Road                     1        $8.00        0
+
+Largest toll charges:
+transaction  facility                    amount
+T-104        George Washington Bridge    $68.00
+T-114        New Jersey Turnpike         $42.00
+T-116        Illinois Tollway            $27.50
+T-106        PA Turnpike                 $22.00
+T-111        Florida Turnpike            $21.50
 ```
 
 The sample has 32 rows; the malformed row 23 is skipped, so

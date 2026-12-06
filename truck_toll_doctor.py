@@ -675,6 +675,24 @@ def render_facility_table(transactions, caps):
     return lines
 
 
+def render_largest_tolls(transactions):
+    """Render up to five valid charges, largest first."""
+    largest = sorted(
+        (txn for txn in transactions if txn["amount"] is not None),
+        key=lambda txn: (-txn["amount"], txn["id"]))[:5]
+    if not largest:
+        return []
+    rows = [(txn["id"], txn["facility"] or "(no facility)",
+             money(txn["amount"])) for txn in largest]
+    rows.insert(0, ("transaction", "facility", "amount"))
+    id_width = max(len(row[0]) for row in rows)
+    facility_width = max(len(row[1]) for row in rows)
+    return ["", "Largest toll charges:"] + [
+        "%-*s  %-*s  %8s" % (id_width, txn_id, facility_width,
+                              facility, amount)
+        for txn_id, facility, amount in rows]
+
+
 def render_text(transactions, findings, summary, caps=None):
     """Render the text report."""
     lines = [str(item) for item in findings]
@@ -710,6 +728,7 @@ def render_text(transactions, findings, summary, caps=None):
     lines.extend(render_totals_table("Per-state toll totals:",
                                      summary["per_state"]))
     lines.extend(render_facility_table(transactions, DEFAULT_CAPS if caps is None else caps))
+    lines.extend(render_largest_tolls(transactions))
     if summary["findings"] == 0:
         lines.append("")
         lines.append("All tolls clean.")
