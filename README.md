@@ -381,7 +381,9 @@ report to a file.
 * A toll exactly at its per-state cap passes, and a toll
   exactly 30 minutes after an earlier toll at the same
   facility counts as a duplicate, while 31 minutes does
-  not.
+  not. `--dup-minutes 0` still flags charges with the same
+  tag, facility, and timestamp; it does not turn off the
+  duplicate check.
 * A toll with an amount present but invalid is an
   `invalid-amount` error and is left out of the toll
   totals; it does not also get a `missing-amount` error.
