@@ -349,8 +349,9 @@ python3 truck_toll_doctor.py examples/sample.csv --as-of 2026-11-28 --check
 
 `--json` emits the summary, the per-truck and per-state
 totals, and the findings as JSON (money amounts as
-strings, to keep the cents exact), and `--out` writes the
-report to a file.
+strings, to keep the cents exact). Use `--out` to save the
+report to a file instead of printing it. The report is still
+saved when `--check` exits 1 because of audit findings.
 
 ## Options
 
