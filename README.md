@@ -417,7 +417,7 @@ saved when `--check` exits 1 because of audit findings.
 python3 -m unittest discover -s tests -v
 ```
 
-86 tests, all passing: date and money parsing, header
+The suite covers date and money parsing, header
 aliases and BOM handling, malformed rows, duplicate
 transaction ids and duplicate tolls at and around the
 30-minute boundary, the --dup-minutes flag, per-state caps
@@ -427,8 +427,9 @@ file, out-of-service days, unknown states, future tolls,
 missing receipts, invalid and missing dates and amounts,
 missing transponder, truck, facility, and state, summary
 counts and per-truck and per-state totals, text and JSON
-output, and `--check` and `--strict` exit codes. The same
-86 tests pass under pytest.
+output, and `--check` and `--strict` exit codes.
+
+If pytest is installed, run the same suite with `python3 -m pytest -q`.
 
 ## License
 
