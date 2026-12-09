@@ -73,7 +73,8 @@ An empty `amount` means no amount was recorded, and the
 charge is left out of the toll totals. An empty
 `receipt_reference` means the charge cannot be proved
 against the statement. A toll dated after the `--as-of`
-date (compared by calendar day) is dated in the future.
+date is dated in the future. Each timestamp is compared
+by its own calendar date, without conversion to UTC.
 
 ## Reference files
 
