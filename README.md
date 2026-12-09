@@ -115,7 +115,8 @@ cap, orphaned, or badly recorded:
   twice. A charge exactly 30 minutes after the earlier
   one counts; 31 minutes does not.
 * `duplicate-transaction`: the same transaction id twice
-  in the export, so the same charge is listed twice.
+  in the export. IDs are case-sensitive, and surrounding
+  whitespace is ignored.
 * `toll-no-load`: the toll has no load. With a loads
   file, the load id is not assigned to this truck on
   this date, or no load is assigned to the truck that
