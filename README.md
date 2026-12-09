@@ -361,6 +361,7 @@ totals, and the findings as JSON (money amounts as
 strings, to keep the cents exact). Use `--out` to save the
 report to a file instead of printing it. The report is still
 saved when `--check` exits 1 because of audit findings.
+Choose a path separate from your CSV inputs: `--out` overwrites an existing file at that path.
 
 The per-facility totals and largest toll charges appear
 only in the text report.
