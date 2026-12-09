@@ -84,6 +84,9 @@ all is still flagged, because it cannot be tied to any
 load. Example files ship in `examples/`.
 
 * `--loads-file`: CSV with `load_id,truck,date` columns.
+  It also accepts `load` or `id` for `load_id`,
+  `truck_id`, `unit`, or `unit_id` for `truck`, and
+  `load_date` or `dispatch_date` for `date`.
   A toll is checked against the load assigned to its
   truck on its date. A load id that belongs to another
   truck, or to another day, is a toll with no load. A
