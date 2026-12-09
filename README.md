@@ -95,7 +95,9 @@ load. Example files ship in `examples/`.
   is an error.
 * `--states-file`: CSV with a `state` column listing the
   states the fleet operates in. A toll in any other
-  state is an error.
+  state is an error. A file with only the header flags
+  every toll with a nonblank state; omit `--states-file`
+  to skip this check.
 * `--cap-file`: CSV with `state,cap` columns that
   overrides the built-in per-state caps. The built-in
   caps are TX 25.00, FL 20.00, NY 45.00, NJ 40.00, PA
