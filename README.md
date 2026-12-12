@@ -103,6 +103,8 @@ load. Example files ship in `examples/`.
   15.00. A cap file changes only the states it lists;
   other states keep their built-in caps, or 30.00 if
   they have no built-in cap. A toll exactly at its cap passes.
+  If the same state appears more than once, ignoring case,
+  the last entry sets its cap.
 
 ## What it checks
 
