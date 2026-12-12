@@ -159,10 +159,11 @@ math, plus the counts of duplicate tolls, tolls with no
 load, tolls over cap, tolls with no receipt, out-of-service
 tolls, tolls in unknown states, and future tolls. The
 per-truck and per-state tables show transaction counts and
-totals, sorted by total descending. A charge with no valid
-amount is left out of the totals, and a charge with no
-truck or no state is grouped under `(no truck)` or
-`(no state)`.
+totals, sorted by total descending. A parsed charge with a
+missing or invalid amount still counts toward the overall
+transaction count, but not toward the per-truck or per-state
+counts or totals. A charge with a valid amount but no truck
+or state is grouped under `(no truck)` or `(no state)`.
 
 ## Usage
 
